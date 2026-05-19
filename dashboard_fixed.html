@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Customer Retention Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+  :root {
+    --bg: #0b0f1a;
+    --card: #131929;
+    --border: #1e2d45;
+    --neonBlue: #00d4ff;
+    --coralRed: #ff6b6b;
+    --warmYellow: #ffd166;
+    --mintGreen: #06d6a0;
+    --text: #e8f0fe;
+    --muted: #7a8baa;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    background-image: radial-gradient(ellipse at 20% 10%, #0d2137 0%, transparent 50%),
+                      radial-gradient(ellipse at 80% 80%, #0a1a2e 0%, transparent 50%);
+  }
+
+  header {
+    padding: 2rem 2.5rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(13,20,40,0.8);
+    backdrop-filter: blur(10px);
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  header h1 span { color: var(--neonBlue); }
+
+  .badge {
+    background: linear-gradient(135deg, var(--neonBlue), #0088cc);
+    color: #000;
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .main { padding: 2rem 2.5rem; max-width: 1400px; margin: 0 auto; }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .section-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* KPI Cards */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.2s, border-color 0.2s;
+    animation: fadeUp 0.6s ease both;
+  }
+  .kpi-card:hover { transform: translateY(-3px); border-color: var(--neonBlue); }
+  .kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 16px 16px 0 0;
+  }
+  .kpi-card.blue::before   { background: linear-gradient(90deg, var(--neonBlue), #0066ff); }
+  .kpi-card.red::before    { background: linear-gradient(90deg, var(--coralRed), #ff0055); }
+  .kpi-card.yellow::before { background: linear-gradient(90deg, var(--warmYellow), #ff9900); }
+  .kpi-card.green::before  { background: linear-gradient(90deg, var(--mintGreen), #00aa77); }
+
+  .kpi-label {
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.6rem;
+  }
+  .kpi-value {
+    font-family: 'Syne', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.4rem;
+  }
+  .kpi-card.blue .kpi-value { color: var(--neonBlue); }
+  .kpi-card.red .kpi-value  { color: var(--coralRed); }
+  .kpi-card.yellow .kpi-value { color: var(--warmYellow); }
+  .kpi-card.green .kpi-value  { color: var(--mintGreen); }
+
+  .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+  .kpi-icon {
+    position: absolute;
+    right: 1.2rem; top: 1.2rem;
+    font-size: 1.8rem;
+    opacity: 0.15;
+  }
+
+  /* Chart Grid */
+  .chart-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .chart-grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    animation: fadeUp 0.7s ease both;
+  }
+  .chart-card.wide { grid-column: span 2; }
+
+  .chart-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+  .chart-sub { font-size: 0.75rem; color: var(--muted); margin-bottom: 1.2rem; }
+
+  canvas { max-height: 260px; }
+
+  /* Segment Badges */
+  .segments-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0.8rem;
+    margin-bottom: 2rem;
+  }
+  .seg-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.2rem 1rem;
+    text-align: center;
+    animation: fadeUp 0.8s ease both;
+  }
+  .seg-emoji { font-size: 1.8rem; margin-bottom: 0.4rem; }
+  .seg-name {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+  }
+  .seg-count { font-size: 1.4rem; font-weight: 800; color: var(--neonBlue); font-family:'Syne',sans-serif; }
+  .seg-desc { font-size: 0.68rem; color: var(--muted); margin-top: 0.3rem; }
+
+  /* Table */
+  .table-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    animation: fadeUp 0.9s ease both;
+    overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 0.6rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 0.75rem 1rem;
+    font-size: 0.83rem;
+    border-bottom: 1px solid rgba(30,45,69,0.5);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(0,212,255,0.04); }
+
+  .pill {
+    display: inline-block;
+    padding: 0.2rem 0.7rem;
+    border-radius: 20px;
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+  .pill-champion { background: rgba(0,212,255,0.15); color: var(--neonBlue); }
+  .pill-loyal    { background: rgba(6,214,160,0.15); color: var(--mintGreen); }
+  .pill-potential{ background: rgba(255,209,102,0.15); color: var(--warmYellow); }
+  .pill-atrisk   { background: rgba(255,107,107,0.2); color: var(--coralRed); }
+  .pill-lost     { background: rgba(122,139,170,0.15); color: var(--muted); }
+
+  .action-pill {
+    font-size: 0.68rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+    background: rgba(0,212,255,0.1);
+    color: var(--neonBlue);
+    font-weight: 600;
+  }
+
+  /* Strategy Section */
+  .strategy-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+  .strat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 1.3rem;
+    animation: fadeUp 1s ease both;
+  }
+  .strat-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.8rem;
+  }
+  .strat-icon { font-size: 1.4rem; }
+  .strat-title { font-family:'Syne',sans-serif; font-size:0.9rem; font-weight:700; }
+  .strat-target { font-size:0.72rem; color: var(--muted); margin-bottom:0.8rem; }
+  .strat-action {
+    font-size: 0.78rem;
+    padding: 0.5rem 0.8rem;
+    background: rgba(255,255,255,0.04);
+    border-radius: 8px;
+    margin-bottom: 0.4rem;
+    border-left: 3px solid var(--neonBlue);
+  }
+  .strat-action.red { border-color: var(--coralRed); }
+  .strat-action.yellow { border-color: var(--warmYellow); }
+  .strat-action.green { border-color: var(--mintGreen); }
+
+  footer {
+    text-align: center;
+    padding: 1.5rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform: translateY(20px); }
+    to   { opacity:1; transform: translateY(0); }
+  }
+
+  @media(max-width:900px) {
+    .kpi-grid { grid-template-columns: repeat(2,1fr); }
+    .chart-grid, .chart-grid-3 { grid-template-columns: 1fr; }
+    .chart-card.wide { grid-column: span 1; }
+    .segments-grid { grid-template-columns: repeat(3,1fr); }
+    .strategy-grid { grid-template-columns: 1fr; }
+    .main { padding: 1.2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Customer <span>Retention</span> Intelligence</h1>
+  <span class="badge">SQL-Driven Analysis</span>
+</header>
+
+<div class="main">
+
+  <!-- KPI Cards -->
+  <p class="section-title">📊 Key Metrics</p>
+  <div class="kpi-grid">
+    <div class="kpi-card blue">
+      <div class="kpi-icon">👥</div>
+      <div class="kpi-label">Total Customers</div>
+      <div class="kpi-value">30</div>
+      <div class="kpi-sub">Spread across 20+ cities</div>
+    </div>
+    <div class="kpi-card red">
+      <div class="kpi-icon">⚠️</div>
+      <div class="kpi-label">Churn Rate</div>
+      <div class="kpi-value">40%</div>
+      <div class="kpi-sub">12 customers lost</div>
+    </div>
+    <div class="kpi-card yellow">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Total Revenue</div>
+      <div class="kpi-value">₹3.27L</div>
+      <div class="kpi-sub">Combined from all 30 customers</div>
+    </div>
+    <div class="kpi-card green">
+      <div class="kpi-icon">🚨</div>
+      <div class="kpi-label">Revenue at Risk</div>
+      <div class="kpi-value">₹28K</div>
+      <div class="kpi-sub">Mostly from At Risk group</div>
+    </div>
+  </div>
+
+  <!-- Charts Row 1 -->
+  <p class="section-title">📈 Visual Analysis</p>
+  <div class="chart-grid">
+    <div class="chart-card">
+      <div class="chart-title">Churn Rate by Product Category</div>
+      <div class="chart-sub">Books churning the most at ~78%, Electronics holding strong</div>
+      <canvas id="churnByCat"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Support Tickets vs Churn Correlation</div>
+      <div class="chart-sub">Customers with 4+ tickets almost always end up churning</div>
+      <canvas id="ticketChurn"></canvas>
+    </div>
+  </div>
+
+  <div class="chart-grid-3">
+    <div class="chart-card">
+      <div class="chart-title">Customer Segments (RFM)</div>
+      <div class="chart-sub">Distribution by loyalty tier</div>
+      <canvas id="segmentDonut"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Revenue by Category</div>
+      <div class="chart-sub">Electronics dominates at 58%</div>
+      <canvas id="revenueCat"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Age Group Distribution</div>
+      <div class="chart-sub">25–35 is the largest segment</div>
+      <canvas id="ageDist"></canvas>
+    </div>
+  </div>
+
+  <!-- Segments -->
+  <p class="section-title">🎯 RFM Customer Segments</p>
+  <div class="segments-grid">
+    <div class="seg-card">
+      <div class="seg-emoji">🏆</div>
+      <div class="seg-name">Champions</div>
+      <div class="seg-count">7</div>
+      <div class="seg-desc">Top spenders, buy frequently</div>
+    </div>
+    <div class="seg-card">
+      <div class="seg-emoji">💎</div>
+      <div class="seg-name">Loyal Customers</div>
+      <div class="seg-count">6</div>
+      <div class="seg-desc">Come back often, decent spend</div>
+    </div>
+    <div class="seg-card">
+      <div class="seg-emoji">🌱</div>
+      <div class="seg-name">Potential Loyalists</div>
+      <div class="seg-count">5</div>
+      <div class="seg-desc">Still early stage, showing promise</div>
+    </div>
+    <div class="seg-card">
+      <div class="seg-emoji">⚡</div>
+      <div class="seg-name">At Risk</div>
+      <div class="seg-count">7</div>
+      <div class="seg-desc">Used to buy, going quiet now</div>
+    </div>
+    <div class="seg-card">
+      <div class="seg-emoji">💀</div>
+      <div class="seg-name">Lost Customers</div>
+      <div class="seg-count">5</div>
+      <div class="seg-desc">Haven't purchased in a long time</div>
+    </div>
+  </div>
+
+  <!-- Top Customers Table -->
+  <p class="section-title">👑 Top Customers by Value</p>
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th>Customer</th>
+          <th>City</th>
+          <th>Category</th>
+          <th>Total Spend</th>
+          <th>Purchases</th>
+          <th>Segment</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Kavya Reddy</td><td>Kolkata</td><td>Electronics</td><td>₹56,000</td><td>102</td>
+          <td><span class="pill pill-champion">Champion</span></td>
+          <td><span class="action-pill">VIP Reward</span></td>
+        </tr>
+        <tr>
+          <td>Arun Iyer</td><td>Coimbatore</td><td>Electronics</td><td>₹42,000</td><td>89</td>
+          <td><span class="pill pill-champion">Champion</span></td>
+          <td><span class="action-pill">VIP Reward</span></td>
+        </tr>
+        <tr>
+          <td>Amit Patel</td><td>Ahmedabad</td><td>Electronics</td><td>₹34,000</td><td>78</td>
+          <td><span class="pill pill-champion">Champion</span></td>
+          <td><span class="action-pill">VIP Reward</span></td>
+        </tr>
+        <tr>
+          <td>Anita Saxena</td><td>Kanpur</td><td>Beauty</td><td>₹28,500</td><td>67</td>
+          <td><span class="pill pill-loyal">Loyal</span></td>
+          <td><span class="action-pill">Loyalty Points</span></td>
+        </tr>
+        <tr>
+          <td>Anjali Gupta</td><td>Pune</td><td>Electronics</td><td>₹21,000</td><td>56</td>
+          <td><span class="pill pill-loyal">Loyal</span></td>
+          <td><span class="action-pill">Loyalty Points</span></td>
+        </tr>
+        <tr>
+          <td>Vikram Nair</td><td>Chennai</td><td>Clothing</td><td>₹2,100</td><td>8</td>
+          <td><span class="pill pill-atrisk">At Risk</span></td>
+          <td><span class="action-pill">Win-back Email</span></td>
+        </tr>
+        <tr>
+          <td>Priya Singh</td><td>Delhi</td><td>Clothing</td><td>₹3,200</td><td>12</td>
+          <td><span class="pill pill-lost">Lost</span></td>
+          <td><span class="action-pill">Re-engage</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Retention Strategy -->
+  <p class="section-title">🚀 Retention Strategy</p>
+  <div class="strategy-grid">
+    <div class="strat-card">
+      <div class="strat-header">
+        <div class="strat-icon">🏆</div>
+        <div class="strat-title">Champions & Loyal</div>
+      </div>
+      <div class="strat-target">Target: 13 customers | Revenue: ₹2.1L</div>
+      <div class="strat-action">🎁 Exclusive VIP loyalty tier with early access</div>
+      <div class="strat-action">💳 Cashback rewards on every 10th purchase</div>
+      <div class="strat-action">📞 Dedicated customer success manager</div>
+    </div>
+    <div class="strat-card">
+      <div class="strat-header">
+        <div class="strat-icon">⚡</div>
+        <div class="strat-title">At Risk Customers</div>
+      </div>
+      <div class="strat-target">Target: 7 customers | Potential: ₹45K recovery</div>
+      <div class="strat-action red">📧 Personalized re-engagement email campaign</div>
+      <div class="strat-action red">💸 Limited-time 20% discount offer</div>
+      <div class="strat-action red">📱 Push notification with product recommendations</div>
+    </div>
+    <div class="strat-card">
+      <div class="strat-header">
+        <div class="strat-icon">🌱</div>
+        <div class="strat-title">New & Potential</div>
+      </div>
+      <div class="strat-target">Target: 10 customers | Goal: Convert to Loyal</div>
+      <div class="strat-action green">🎓 Onboarding tutorial + welcome discount</div>
+      <div class="strat-action green">⭐ Gamified loyalty points system</div>
+      <div class="strat-action green">📊 Monthly personalized product newsletter</div>
+    </div>
+  </div>
+
+</div><!-- end main -->
+
+<footer>
+  Built with SQL Analysis &amp; Data Intelligence &nbsp;|&nbsp; Decoding Customer Value Project &nbsp;|&nbsp; 2025
+</footer>
+
+<script>
+// my color palette — keeping it consistent across all charts
+const neonBlue   = '#00d4ff';
+const coralRed   = '#ff6b6b';
+const warmYellow = '#ffd166';
+const mintGreen  = '#06d6a0';
+const softPurple = '#a78bfa';
+
+// shared chart defaults so i don't repeat myself
+const chartDefaults = {
+  plugins: { legend: { labels: { color:'#7a8baa', font:{size:11} } } },
+  scales: {
+    x: { ticks:{color:'#7a8baa'}, grid:{color:'rgba(30,45,69,0.5)'} },
+    y: { ticks:{color:'#7a8baa'}, grid:{color:'rgba(30,45,69,0.5)'} }
+  }
+};
+
+// churn rate per category
+new Chart(document.getElementById('churnByCat'), {
+  type: 'bar',
+  data: {
+    labels: ['Books','Clothing','Beauty','Electronics'],
+    datasets: [{
+      label: 'Churn Rate %',
+      data: [78, 64, 22, 9],
+      backgroundColor: [coralRed+'cc', warmYellow+'cc', mintGreen+'cc', neonBlue+'cc'],
+      borderRadius: 8,
+    }]
+  },
+  options: { ...chartDefaults, plugins:{...chartDefaults.plugins, legend:{display:false}},
+    scales: { x:{ticks:{color:'#7a8baa'},grid:{color:'rgba(30,45,69,0.5)'}},
+              y:{ticks:{color:'#7a8baa'},grid:{color:'rgba(30,45,69,0.5)'},max:100} } }
+});
+
+// ticket count vs churn — clear pattern here, more tickets = more likely to leave
+new Chart(document.getElementById('ticketChurn'), {
+  type: 'line',
+  data: {
+    labels: ['0','1','2','3','4','5','6','7','8','9','10','11'],
+    datasets: [{
+      label: 'Churn %',
+      data: [0, 10, 15, 30, 50, 70, 80, 90, 100, 100, 100, 100],
+      borderColor: coralRed,
+      backgroundColor: coralRed+'22',
+      fill: true,
+      tension: 0.4,
+      pointBackgroundColor: coralRed,
+    }]
+  },
+  options: { ...chartDefaults,
+    scales: { x:{...chartDefaults.scales.x, title:{display:true,text:'Support Tickets',color:'#7a8baa'}},
+              y:{...chartDefaults.scales.y, max:100} } }
+});
+
+// RFM segment breakdown donut
+new Chart(document.getElementById('segmentDonut'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Champions','Loyal','Potential','At Risk','Lost'],
+    datasets: [{
+      data: [7,6,5,7,5],
+      backgroundColor: [neonBlue, mintGreen, warmYellow, coralRed, '#4b5a6e'],
+      borderWidth: 0,
+      hoverOffset: 8,
+    }]
+  },
+  options: { plugins: { legend:{ position:'bottom', labels:{color:'#7a8baa',font:{size:10},padding:10} } },
+             cutout:'65%' }
+});
+
+// revenue split by category
+new Chart(document.getElementById('revenueCat'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Electronics','Beauty','Clothing','Books'],
+    datasets: [{
+      data: [189800, 74900, 28200, 4430],
+      backgroundColor: [neonBlue, mintGreen, warmYellow, softPurple],
+      borderWidth: 0,
+      hoverOffset: 8,
+    }]
+  },
+  options: { plugins: { legend:{ position:'bottom', labels:{color:'#7a8baa',font:{size:10},padding:10} } },
+             cutout:'65%' }
+});
+
+// age group distribution
+new Chart(document.getElementById('ageDist'), {
+  type: 'bar',
+  data: {
+    labels: ['25-30','31-35','36-40','41-45','46-55'],
+    datasets: [{
+      label: 'Customers',
+      data: [9, 8, 6, 5, 2],
+      backgroundColor: [neonBlue+'cc', mintGreen+'cc', warmYellow+'cc', softPurple+'cc', coralRed+'cc'],
+      borderRadius: 8,
+    }]
+  },
+  options: { ...chartDefaults, plugins:{...chartDefaults.plugins, legend:{display:false}} }
+});
+</script>
+</body>
+</html>
